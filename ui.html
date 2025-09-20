@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCII Art Generator</title>
+    <style>
+        /* --- MODERN UI THEME --- */
+        :root {
+            --font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            --bg-primary: #2C2C2C;
+            --bg-secondary: #363636;
+            --text-primary: #E0E0E0;
+            --text-secondary: #AAAAAA;
+            --border-color: #4A4A4A;
+            --accent-primary: #0D99FF;
+            --accent-hover: #3AA9FF;
+            --input-bg: #222222;
+        }
+
+        /* --- BASE & LAYOUT --- */
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; overflow: hidden; }
+        body {
+            font-family: var(--font-family);
+            font-size: 13px;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 16px;
+        }
+        .main-container { display: flex; gap: 16px; height: 100%; }
+        .controls-column { width: 350px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; padding-right: 8px; }
+        .preview-column { flex-grow: 1; display: flex; flex-direction: column; gap: 16px; }
+
+        /* --- SECTION & TYPOGRAPHY --- */
+        .section { background-color: var(--bg-secondary); padding: 16px; border-radius: 8px; border: 1px solid var(--border-color); }
+        h2 { font-size: 11px; font-weight: 600; margin: 0 0 16px 0; padding-bottom: 8px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); }
+        .row { display: flex; align-items: center; margin-bottom: 12px; }
+        .row label, .input-label { flex-basis: 80px; flex-shrink: 0; margin-right: 8px; color: var(--text-secondary); font-weight: 500; }
+        .input-group { position: relative; }
+        
+        /* --- INPUT SECTION STYLES --- */
+        .input-wrapper.disabled { opacity: 0.5; pointer-events: none; }
+        #image-preview-container {
+            position: relative;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        #image-preview {
+            width: 100%;
+            border-radius: 6px;
+            display: block; /* Ensures proper layout */
+        }
+        .image-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 500;
+            border-radius: 6px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+        #image-preview-container:hover .image-overlay {
+            opacity: 1;
+        }
+
+        /* --- MODERN FORM CONTROLS --- */
+        select, textarea {
+            width: 100%; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 13px; background-color: var(--input-bg); color: var(--text-primary); transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        select:focus, textarea:focus { outline: none; border-color: var(--accent-primary); box-shadow: 0 0 0 2px rgba(13, 153, 255, 0.3); }
+        select {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23AAAAAA' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat; background-position: right 10px center; background-size: 16px;
+        }
+        textarea { resize: vertical; min-height: 50px; }
+        input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; background: var(--input-bg); border-radius: 3px; outline: none; flex-grow: 1; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; background: var(--text-primary); border-radius: 50%; cursor: pointer; border: 2px solid var(--bg-secondary); transition: background-color 0.2s ease; }
+        input[type="range"]::-webkit-slider-thumb:hover { background: var(--accent-primary); }
+        input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; background: var(--text-primary); border-radius: 50%; cursor: pointer; border: 2px solid var(--bg-secondary); }
+        .checkbox-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+        .checkbox-row label { cursor: pointer; }
+        input[type="checkbox"] { appearance: none; width: 18px; height: 18px; background-color: var(--input-bg); border: 1px solid var(--border-color); border-radius: 4px; cursor: pointer; position: relative; display: inline-block; }
+        input[type="checkbox"]:checked { background-color: var(--accent-primary); border-color: var(--accent-primary); }
+        input[type="checkbox"]:checked::after { content: '✔'; position: absolute; color: white; font-size: 12px; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .file-upload-wrapper { position: relative; overflow: hidden; display: inline-block; width: 100%; border: 1px dashed var(--border-color); border-radius: 6px; padding: 16px; text-align: center; cursor: pointer; transition: border-color 0.2s ease, background-color 0.2s ease; }
+        .file-upload-wrapper:hover { border-color: var(--accent-primary); background-color: rgba(13, 153, 255, 0.1); }
+        #file-upload { position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+        button { width: 100%; padding: 12px; background-color: var(--accent-primary); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: background-color 0.2s ease; }
+        button:hover { background-color: var(--accent-hover); }
+        .preview-section { flex-grow: 1; display: flex; flex-direction: column; }
+        .output-preview { background-color: #1E1E1E; flex-grow: 1; padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; }
+        .output-preview p { color: var(--text-secondary); font-size: 14px; }
+        .output-preview svg { width: 100%; height: 100%; }
+        .output-preview text { font-family: 'Roboto Mono', 'Courier New', monospace; white-space: pre; fill: var(--text-primary); }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <div class="controls-column">
+        <div class="section">
+            <h2>Input</h2>
+            <div id="image-input-wrapper" class="input-wrapper">
+                <div id="image-preview-container" style="display: none;">
+                    <img id="image-preview">
+                    <div class="image-overlay">
+                        <span>Click to change image</span>
+                    </div>
+                </div>
+                <div class="file-upload-wrapper" id="file-upload-ui">
+                    <span>📤 Upload Image</span>
+                    <input type="file" id="file-upload" accept="image/*">
+                </div>
+            </div>
+            <p style="text-align: center; margin: 12px 0; font-size:11px; color: var(--text-secondary);">or</p>
+            <div id="text-input-wrapper" class="input-wrapper input-group">
+                <label for="text-input" class="input-label">Text for ASCII</label>
+                <textarea id="text-input" placeholder="Enter text..."></textarea>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Adjustments</h2>
+            <div class="row"><label for="brightness">Brightness</label><input type="range" id="brightness" min="0" max="200" value="100" data-default="100"></div>
+            <div class="row"><label for="contrast">Contrast</label><input type="range" id="contrast" min="0" max="200" value="100" data-default="100"></div>
+            <div class="row"><label for="saturation">Saturation</label><input type="range" id="saturation" min="0" max="200" value="100" data-default="100"></div>
+            <div class="row"><label for="blur">Blur</label><input type="range" id="blur" min="0" max="10" value="0" step="0.1" data-default="0"></div>
+        </div>
+
+        <div class="section">
+            <h2>Processing</h2>
+            <div class="row"><label for="algorithm">Dithering</label><select id="algorithm"><option value="none">None</option><option value="floyd-steinberg">Floyd-Steinberg</option><option value="atkinson">Atkinson</option><option value="noise">Noise</option><option value="ordered">Ordered</option></select></div>
+            <div class="row"><label for="edge-detection">Edge Detection</label><select id="edge-detection"><option value="none">None</option><option value="sobel">Sobel</option><option value="dog">DoG</option></select></div>
+            <div class="checkbox-row"><input type="checkbox" id="invert-colors"><label for="invert-colors">Invert</label></div>
+            <div class="checkbox-row"><input type="checkbox" id="ignore-white"><label for="ignore-white">Ignore White</label></div>
+        </div>
+        
+        <div class="section">
+            <h2>Character Set</h2>
+            <div class="row"><label for="char-set">Type</label><select id="char-set"><option value="detailed">Detailed</option><option value="standard" selected>Standard</option><option value="blocks">Blocks</option><option value="binary">Binary</option><option value="hex">Hex</option><option value="manual">Manual</option></select></div>
+            <textarea id="manual-chars" placeholder="Enter custom characters from dark to light..." style="display: none; margin-top: 8px;"></textarea>
+        </div>
+    </div>
+
+    <div class="preview-column">
+        <div class="section preview-section">
+            <h2>Preview</h2>
+            <div id="preview" class="output-preview">
+                <p>Upload image or enter text to begin...</p>
+            </div>
+        </div>
+        <button id="create-btn">Create ASCII Art in Figma</button>
+    </div>
+</div>
+
+<canvas id="canvas" style="display:none;"></canvas>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- Element refs ---
+    const sliders = [ document.getElementById('brightness'), document.getElementById('contrast'), document.getElementById('saturation'), document.getElementById('blur') ];
+    const otherControls = [ document.getElementById('algorithm'), document.getElementById('edge-detection'), document.getElementById('invert-colors'), document.getElementById('ignore-white'), document.getElementById('char-set'), document.getElementById('manual-chars') ];
+    const fileUpload = document.getElementById('file-upload');
+    const textInput = document.getElementById('text-input');
+    const createBtn = document.getElementById('create-btn');
+    const previewDiv = document.getElementById('preview');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const imageInputWrapper = document.getElementById('image-input-wrapper');
+    const textInputWrapper = document.getElementById('text-input-wrapper');
+    const imagePreviewContainer = document.getElementById('image-preview-container');
+    const imagePreview = document.getElementById('image-preview');
+    const fileUploadUI = document.getElementById('file-upload-ui');
+
+    let originalImage = null; 
+    let debounceTimer;
+    let currentAsciiArt = '';
+
+    const CHAR_SETS = {
+        detailed: "$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ",
+        standard: "@%#*+=-:. ",
+        blocks: "█▓▒░ ",
+        binary: "10",
+        hex: "0123456789ABCDEF",
+    };
+
+    // --- EVENT LISTENERS ---
+    sliders.forEach(slider => slider.addEventListener('input', handleSliderSnap));
+    otherControls.forEach(control => {
+        control.addEventListener('change', () => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(updatePreview, 200);
+        });
+    });
+    
+    fileUpload.addEventListener('change', (event) => {
+        const file = event.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                textInput.value = '';
+                textInput.dispatchEvent(new Event('input'));
+                imagePreview.src = e.target.result;
+                imagePreviewContainer.style.display = 'block';
+                fileUploadUI.style.display = 'none';
+                textInputWrapper.classList.add('disabled');
+                const img = new Image();
+                img.onload = () => {
+                    originalImage = img;
+                    updatePreview(); 
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    textInput.addEventListener('input', () => {
+        if (textInput.value.trim().length > 0) {
+            if (originalImage) {
+                originalImage = null;
+                fileUpload.value = '';
+                imagePreviewContainer.style.display = 'none';
+                fileUploadUI.style.display = 'block';
+            }
+            imageInputWrapper.classList.add('disabled');
+        } else {
+            imageInputWrapper.classList.remove('disabled');
+        }
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(updatePreview, 200);
+    });
+    
+    imagePreviewContainer.addEventListener('click', () => {
+        fileUpload.click();
+    });
+    
+    createBtn.addEventListener('click', () => {
+        if (currentAsciiArt) {
+            parent.postMessage({ pluginMessage: { type: 'create-ascii', asciiArt: currentAsciiArt } }, '*');
+        } else {
+            console.log("No ASCII art to create.");
+        }
+    });
+    
+    function handleSliderSnap(event) {
+        const slider = event.target;
+        const defaultValue = parseFloat(slider.dataset.default);
+        const currentValue = parseFloat(slider.value);
+        const snapThreshold = slider.id === 'blur' ? 0.5 : 5; 
+        if (Math.abs(currentValue - defaultValue) < snapThreshold) {
+            if (currentValue !== defaultValue) {
+                slider.value = defaultValue;
+            }
+        }
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(updatePreview, 200);
+    }
+
+    function updatePreview() {
+        let sourceAvailable = false;
+        if (originalImage) {
+            drawImageToCanvas(originalImage);
+            sourceAvailable = true;
+        } else if (textInput.value.trim() !== '') {
+            renderTextToCanvas(textInput.value);
+            sourceAvailable = true;
+        }
+        
+        if (!sourceAvailable) {
+            currentAsciiArt = '';
+            renderAsciiToSvg('');
+            return;
+        }
+
+        const originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        applyFilters(originalImageData);
+        let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        convertToGrayscale(imageData);
+        // Dithering is now applied before converting to ASCII
+        applyDithering(imageData); 
+        applyEdgeDetection(imageData);
+        const asciiArt = convertToAscii(imageData);
+        
+        currentAsciiArt = asciiArt;
+        renderAsciiToSvg(asciiArt);
+    }
+
+    // --- UPDATED DITHERING IMPLEMENTATION ---
+    function applyDithering(imageData) {
+        const { algorithm } = getControlValues();
+        if (algorithm === 'none') return;
+
+        const data = imageData.data;
+        const width = imageData.width;
+        const height = imageData.height;
+        // Create a single-channel grayscale buffer for easier processing
+        const grayData = new Float32Array(width * height);
+        for (let i = 0; i < data.length; i += 4) {
+            grayData[i / 4] = data[i];
+        }
+
+        const ditherFunctions = {
+            'floyd-steinberg': (g, w, h) => {
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const i = y * w + x;
+                        const oldPixel = g[i];
+                        const newPixel = oldPixel < 128 ? 0 : 255;
+                        g[i] = newPixel;
+                        const err = oldPixel - newPixel;
+                        if (x + 1 < w)         g[i + 1]     += err * 7 / 16;
+                        if (x - 1 > 0 && y + 1 < h) g[i + w - 1] += err * 3 / 16;
+                        if (y + 1 < h)         g[i + w]     += err * 5 / 16;
+                        if (x + 1 < w && y + 1 < h) g[i + w + 1] += err * 1 / 16;
+                    }
+                }
+            },
+            'atkinson': (g, w, h) => {
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const i = y * w + x;
+                        const oldPixel = g[i];
+                        const newPixel = oldPixel < 128 ? 0 : 255;
+                        g[i] = newPixel;
+                        const err = (oldPixel - newPixel) / 8;
+                        if (x + 1 < w) g[i + 1] += err;
+                        if (x + 2 < w) g[i + 2] += err;
+                        if (x - 1 > 0 && y + 1 < h) g[i + w - 1] += err;
+                        if (y + 1 < h) g[i + w] += err;
+                        if (x + 1 < w && y + 1 < h) g[i + w + 1] += err;
+                        if (y + 2 < h) g[i + w * 2] += err;
+                    }
+                }
+            },
+            'noise': (g) => {
+                for (let i = 0; i < g.length; i++) {
+                    const noise = (Math.random() - 0.5) * 50;
+                    g[i] = (g[i] + noise) < 128 ? 0 : 255;
+                }
+            },
+            'ordered': (g, w, h) => {
+                const map = [
+                    [1, 9, 3, 11],
+                    [13, 5, 15, 7],
+                    [4, 12, 2, 10],
+                    [16, 8, 14, 6]
+                ];
+                const mapSize = 4;
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const i = y * w + x;
+                        const threshold = (map[y % mapSize][x % mapSize] / 17) * 255;
+                        g[i] = g[i] < threshold ? 0 : 255;
+                    }
+                }
+            }
+        };
+
+        if (ditherFunctions[algorithm]) {
+            ditherFunctions[algorithm](grayData, width, height);
+            // Copy the dithered data back to the original imageData
+            for (let i = 0; i < data.length; i += 4) {
+                const val = grayData[i / 4];
+                data[i] = data[i + 1] = data[i + 2] = val;
+            }
+        }
+    }
+
+    function renderAsciiToSvg(art) {
+        if (!art || art.trim().length === 0) { previewDiv.innerHTML = '<p>Upload image or enter text to begin...</p>'; return; }
+        const lines = art.split('\n');
+        const rows = lines.length;
+        const cols = lines.reduce((max, line) => Math.max(max, line.length), 0);
+        const charWidth = 6; const charHeight = 10; const FONT_SIZE = 10;
+        const svgNamespace = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNamespace, 'svg');
+        svg.setAttribute('viewBox', `0 0 ${cols * charWidth} ${rows * charHeight}`);
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        const text = document.createElementNS(svgNamespace, 'text');
+        text.setAttribute('x', 0); text.setAttribute('y', 0); text.setAttribute('font-size', `${FONT_SIZE}px`);
+        lines.forEach((line) => { const tspan = document.createElementNS(svgNamespace, 'tspan'); tspan.setAttribute('x', 0); tspan.setAttribute('dy', `${FONT_SIZE}px`); tspan.textContent = line; text.appendChild(tspan); });
+        svg.appendChild(text);
+        previewDiv.innerHTML = ''; previewDiv.appendChild(svg);
+    }
+    
+    function drawImageToCanvas(img) { const MAX_WIDTH = 80; const scale = MAX_WIDTH / img.width; canvas.width = MAX_WIDTH; canvas.height = img.height * scale * 0.5; ctx.drawImage(img, 0, 0, canvas.width, canvas.height); }
+    function renderTextToCanvas(text) { canvas.width = 150; canvas.height = 50; ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = 'black'; ctx.font = 'bold 40px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, canvas.width / 2, canvas.height / 2); }
+    function applyFilters(imageData) { const { brightness, contrast, saturation, blur } = getControlValues(); ctx.putImageData(imageData, 0, 0); let filterString = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%) blur(${blur}px)`; ctx.filter = filterString.trim(); ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height); ctx.filter = 'none'; }
+    function convertToGrayscale(imageData) { const data = imageData.data; for (let i = 0; i < data.length; i += 4) { const luminosity = 0.21 * data[i] + 0.72 * data[i + 1] + 0.07 * data[i + 2]; data[i] = data[i + 1] = data[i + 2] = luminosity; } }
+    function applyEdgeDetection(imageData) { const { edgeDetection } = getControlValues(); if (edgeDetection === 'none') return; console.log(`Edge Detection: ${edgeDetection} (not implemented).`); }
+    function convertToAscii(imageData) { const { shouldInvert, ignoreWhite } = getControlValues(); const { width, height, data } = imageData; let charSet = getSelectedCharSet(); let art = ''; for (let y = 0; y < height; y++) { for (let x = 0; x < width; x++) { const index = (y * width + x) * 4; let brightness = data[index]; if(shouldInvert) { brightness = 255 - brightness; } let char = ' '; if (ignoreWhite && ((!shouldInvert && brightness > 250) || (shouldInvert && brightness < 5))) {} else { const charIndex = Math.floor((brightness / 255) * (charSet.length - 1)); char = charSet[charIndex]; } art += char; } art += '\n'; } return art; }
+    function getControlValues() { return { brightness: document.getElementById('brightness').value, contrast: document.getElementById('contrast').value, saturation: document.getElementById('saturation').value, blur: document.getElementById('blur').value, algorithm: document.getElementById('algorithm').value, edgeDetection: document.getElementById('edge-detection').value, shouldInvert: document.getElementById('invert-colors').checked, ignoreWhite: document.getElementById('ignore-white').checked, }; }
+    function getSelectedCharSet() { const select = document.getElementById('char-set'); const manualInput = document.getElementById('manual-chars'); const selected = select.value; if (selected === 'manual') { manualInput.style.display = 'block'; return manualInput.value || ' '; } else { manualInput.style.display = 'none'; return CHAR_SETS[selected]; } }
+});
+</script>
+</body>
+</html>
