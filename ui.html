@@ -28,8 +28,21 @@
             color: var(--text-primary);
             padding: 16px;
         }
-        .main-container { display: flex; gap: 16px; height: 100%; }
-        .controls-column { width: 350px; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; padding-right: 8px; }
+        .main-container {
+            display: flex;
+            gap: 16px;
+            height: calc(100vh - 32px);
+        }
+        .controls-column {
+            width: 350px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            overflow-y: auto;
+            padding-right: 8px;
+            min-height: 0; 
+        }
         .preview-column { flex-grow: 1; display: flex; flex-direction: column; gap: 16px; }
 
         /* --- SECTION & TYPOGRAPHY --- */
@@ -41,6 +54,10 @@
         
         /* --- INPUT SECTION STYLES --- */
         .input-wrapper.disabled { opacity: 0.5; pointer-events: none; }
+        .clear-btn {
+            position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; background-color: var(--bg-primary); border: 1px solid var(--border-color); color: var(--text-secondary); border-radius: 50%; cursor: pointer; font-size: 14px; line-height: 22px; text-align: center; transition: all 0.2s ease; z-index: 10;
+        }
+        .clear-btn:hover { background-color: #c94040; color: white; border-color: #c94040; }
         #image-preview-container {
             position: relative;
             cursor: pointer;
@@ -49,7 +66,7 @@
         #image-preview {
             width: 100%;
             border-radius: 6px;
-            display: block; /* Ensures proper layout */
+            display: block;
         }
         .image-overlay {
             position: absolute;
@@ -94,10 +111,23 @@
         #file-upload { position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
         button { width: 100%; padding: 12px; background-color: var(--accent-primary); color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: background-color 0.2s ease; }
         button:hover { background-color: var(--accent-hover); }
-        .preview-section { flex-grow: 1; display: flex; flex-direction: column; }
-        .output-preview { background-color: #1E1E1E; flex-grow: 1; padding: 8px; border-radius: 6px; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; }
+        .preview-section { flex-grow: 1; display: flex; flex-direction: column; min-height: 0; }
+        .output-preview {
+            background-color: #1E1E1E;
+            flex-grow: 1;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0; 
+        }
         .output-preview p { color: var(--text-secondary); font-size: 14px; }
-        .output-preview svg { width: 100%; height: 100%; }
+        .output-preview svg {
+            max-width: 100%;
+            max-height: 100%;
+        }
         .output-preview text { font-family: 'Roboto Mono', 'Courier New', monospace; white-space: pre; fill: var(--text-primary); }
     </style>
 </head>
@@ -108,11 +138,12 @@
         <div class="section">
             <h2>Input</h2>
             <div id="image-input-wrapper" class="input-wrapper">
-                <div id="image-preview-container" style="display: none;">
+                <div id="image-preview-container" class="input-group" style="display: none;">
                     <img id="image-preview">
                     <div class="image-overlay">
                         <span>Click to change image</span>
                     </div>
+                    <button id="clear-image-btn" class="clear-btn" title="Clear Image">×</button>
                 </div>
                 <div class="file-upload-wrapper" id="file-upload-ui">
                     <span>📤 Upload Image</span>
@@ -123,11 +154,13 @@
             <div id="text-input-wrapper" class="input-wrapper input-group">
                 <label for="text-input" class="input-label">Text for ASCII</label>
                 <textarea id="text-input" placeholder="Enter text..."></textarea>
+                <button id="clear-text-btn" class="clear-btn" style="display: none;" title="Clear Text">×</button>
             </div>
         </div>
 
         <div class="section">
             <h2>Adjustments</h2>
+            <div class="row"><label for="size">Size</label><input type="range" id="size" min="30" max="300" value="80" data-default="80"></div>
             <div class="row"><label for="brightness">Brightness</label><input type="range" id="brightness" min="0" max="200" value="100" data-default="100"></div>
             <div class="row"><label for="contrast">Contrast</label><input type="range" id="contrast" min="0" max="200" value="100" data-default="100"></div>
             <div class="row"><label for="saturation">Saturation</label><input type="range" id="saturation" min="0" max="200" value="100" data-default="100"></div>
@@ -164,8 +197,7 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    // --- Element refs ---
-    const sliders = [ document.getElementById('brightness'), document.getElementById('contrast'), document.getElementById('saturation'), document.getElementById('blur') ];
+    const sliders = [ document.getElementById('size'), document.getElementById('brightness'), document.getElementById('contrast'), document.getElementById('saturation'), document.getElementById('blur') ];
     const otherControls = [ document.getElementById('algorithm'), document.getElementById('edge-detection'), document.getElementById('invert-colors'), document.getElementById('ignore-white'), document.getElementById('char-set'), document.getElementById('manual-chars') ];
     const fileUpload = document.getElementById('file-upload');
     const textInput = document.getElementById('text-input');
@@ -178,6 +210,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const imagePreviewContainer = document.getElementById('image-preview-container');
     const imagePreview = document.getElementById('image-preview');
     const fileUploadUI = document.getElementById('file-upload-ui');
+    const clearImageBtn = document.getElementById('clear-image-btn');
+    const clearTextBtn = document.getElementById('clear-text-btn');
 
     let originalImage = null; 
     let debounceTimer;
@@ -191,7 +225,6 @@ document.addEventListener('DOMContentLoaded', () => {
         hex: "0123456789ABCDEF",
     };
 
-    // --- EVENT LISTENERS ---
     sliders.forEach(slider => slider.addEventListener('input', handleSliderSnap));
     otherControls.forEach(control => {
         control.addEventListener('change', () => {
@@ -206,11 +239,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const reader = new FileReader();
             reader.onload = (e) => {
                 textInput.value = '';
-                textInput.dispatchEvent(new Event('input'));
                 imagePreview.src = e.target.result;
                 imagePreviewContainer.style.display = 'block';
                 fileUploadUI.style.display = 'none';
                 textInputWrapper.classList.add('disabled');
+                clearImageBtn.style.display = 'block';
                 const img = new Image();
                 img.onload = () => {
                     originalImage = img;
@@ -224,18 +257,31 @@ document.addEventListener('DOMContentLoaded', () => {
 
     textInput.addEventListener('input', () => {
         if (textInput.value.trim().length > 0) {
-            if (originalImage) {
-                originalImage = null;
-                fileUpload.value = '';
-                imagePreviewContainer.style.display = 'none';
-                fileUploadUI.style.display = 'block';
-            }
             imageInputWrapper.classList.add('disabled');
+            clearTextBtn.style.display = 'block';
         } else {
             imageInputWrapper.classList.remove('disabled');
+            clearTextBtn.style.display = 'none';
         }
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(updatePreview, 200);
+    });
+
+    clearImageBtn.addEventListener('click', () => {
+        originalImage = null;
+        fileUpload.value = '';
+        imagePreviewContainer.style.display = 'none';
+        clearImageBtn.style.display = 'none';
+        fileUploadUI.style.display = 'block';
+        textInputWrapper.classList.remove('disabled');
+        updatePreview();
+    });
+
+    clearTextBtn.addEventListener('click', () => {
+        textInput.value = '';
+        imageInputWrapper.classList.remove('disabled');
+        clearTextBtn.style.display = 'none';
+        updatePreview();
     });
     
     imagePreviewContainer.addEventListener('click', () => {
@@ -254,7 +300,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const slider = event.target;
         const defaultValue = parseFloat(slider.dataset.default);
         const currentValue = parseFloat(slider.value);
-        const snapThreshold = slider.id === 'blur' ? 0.5 : 5; 
+        const snapThreshold = slider.id === 'blur' ? 0.5 : (slider.id === 'size' ? 10 : 5); 
         if (Math.abs(currentValue - defaultValue) < snapThreshold) {
             if (currentValue !== defaultValue) {
                 slider.value = defaultValue;
@@ -284,7 +330,6 @@ document.addEventListener('DOMContentLoaded', () => {
         applyFilters(originalImageData);
         let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         convertToGrayscale(imageData);
-        // Dithering is now applied before converting to ASCII
         applyDithering(imageData); 
         applyEdgeDetection(imageData);
         const asciiArt = convertToAscii(imageData);
@@ -293,110 +338,95 @@ document.addEventListener('DOMContentLoaded', () => {
         renderAsciiToSvg(asciiArt);
     }
 
-    // --- UPDATED DITHERING IMPLEMENTATION ---
     function applyDithering(imageData) {
         const { algorithm } = getControlValues();
         if (algorithm === 'none') return;
-
         const data = imageData.data;
         const width = imageData.width;
         const height = imageData.height;
-        // Create a single-channel grayscale buffer for easier processing
         const grayData = new Float32Array(width * height);
         for (let i = 0; i < data.length; i += 4) {
             grayData[i / 4] = data[i];
         }
-
         const ditherFunctions = {
-            'floyd-steinberg': (g, w, h) => {
-                for (let y = 0; y < h; y++) {
-                    for (let x = 0; x < w; x++) {
-                        const i = y * w + x;
-                        const oldPixel = g[i];
-                        const newPixel = oldPixel < 128 ? 0 : 255;
-                        g[i] = newPixel;
-                        const err = oldPixel - newPixel;
-                        if (x + 1 < w)         g[i + 1]     += err * 7 / 16;
-                        if (x - 1 > 0 && y + 1 < h) g[i + w - 1] += err * 3 / 16;
-                        if (y + 1 < h)         g[i + w]     += err * 5 / 16;
-                        if (x + 1 < w && y + 1 < h) g[i + w + 1] += err * 1 / 16;
-                    }
-                }
-            },
-            'atkinson': (g, w, h) => {
-                for (let y = 0; y < h; y++) {
-                    for (let x = 0; x < w; x++) {
-                        const i = y * w + x;
-                        const oldPixel = g[i];
-                        const newPixel = oldPixel < 128 ? 0 : 255;
-                        g[i] = newPixel;
-                        const err = (oldPixel - newPixel) / 8;
-                        if (x + 1 < w) g[i + 1] += err;
-                        if (x + 2 < w) g[i + 2] += err;
-                        if (x - 1 > 0 && y + 1 < h) g[i + w - 1] += err;
-                        if (y + 1 < h) g[i + w] += err;
-                        if (x + 1 < w && y + 1 < h) g[i + w + 1] += err;
-                        if (y + 2 < h) g[i + w * 2] += err;
-                    }
-                }
-            },
-            'noise': (g) => {
-                for (let i = 0; i < g.length; i++) {
-                    const noise = (Math.random() - 0.5) * 50;
-                    g[i] = (g[i] + noise) < 128 ? 0 : 255;
-                }
-            },
-            'ordered': (g, w, h) => {
-                const map = [
-                    [1, 9, 3, 11],
-                    [13, 5, 15, 7],
-                    [4, 12, 2, 10],
-                    [16, 8, 14, 6]
-                ];
-                const mapSize = 4;
-                for (let y = 0; y < h; y++) {
-                    for (let x = 0; x < w; x++) {
-                        const i = y * w + x;
-                        const threshold = (map[y % mapSize][x % mapSize] / 17) * 255;
-                        g[i] = g[i] < threshold ? 0 : 255;
-                    }
-                }
-            }
+            'floyd-steinberg': (g, w, h) => { for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) { const i = y * w + x; const oldPixel = g[i]; const newPixel = oldPixel < 128 ? 0 : 255; g[i] = newPixel; const err = oldPixel - newPixel; if (x + 1 < w) g[i + 1] += err * 7 / 16; if (x - 1 >= 0 && y + 1 < h) g[i + w - 1] += err * 3 / 16; if (y + 1 < h) g[i + w] += err * 5 / 16; if (x + 1 < w && y + 1 < h) g[i + w + 1] += err * 1 / 16; } } },
+            'atkinson': (g, w, h) => { for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) { const i = y * w + x; const oldPixel = g[i]; const newPixel = oldPixel < 128 ? 0 : 255; g[i] = newPixel; const err = (oldPixel - newPixel) / 8; if (x + 1 < w) g[i + 1] += err; if (x + 2 < w) g[i + 2] += err; if (x - 1 >= 0 && y + 1 < h) g[i + w - 1] += err; if (y + 1 < h) g[i + w] += err; if (x + 1 < w && y + 1 < h) g[i + w + 1] += err; if (y + 2 < h) g[i + w * 2] += err; } } },
+            'noise': (g) => { for (let i = 0; i < g.length; i++) { const noise = (Math.random() - 0.5) * 50; g[i] = (g[i] + noise) < 128 ? 0 : 255; } },
+            'ordered': (g, w, h) => { const map = [ [1, 9, 3, 11], [13, 5, 15, 7], [4, 12, 2, 10], [16, 8, 14, 6] ]; const mapSize = 4; for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) { const i = y * w + x; const threshold = (map[y % mapSize][x % mapSize] / 17) * 255; g[i] = g[i] < threshold ? 0 : 255; } } }
         };
-
         if (ditherFunctions[algorithm]) {
             ditherFunctions[algorithm](grayData, width, height);
-            // Copy the dithered data back to the original imageData
-            for (let i = 0; i < data.length; i += 4) {
-                const val = grayData[i / 4];
-                data[i] = data[i + 1] = data[i + 2] = val;
-            }
+            for (let i = 0; i < data.length; i += 4) { const val = grayData[i / 4]; data[i] = data[i + 1] = data[i + 2] = val; }
         }
     }
-
+    
+    // UPDATED: Final, correct implementation for aspect ratio and centering
     function renderAsciiToSvg(art) {
-        if (!art || art.trim().length === 0) { previewDiv.innerHTML = '<p>Upload image or enter text to begin...</p>'; return; }
-        const lines = art.split('\n');
+        if (!art || art.trim().length === 0) {
+            previewDiv.innerHTML = '<p>Upload image or enter text to begin...</p>';
+            return;
+        }
+        
+        const lines = art.split('\n').filter(line => line);
+        if (lines.length === 0) {
+            previewDiv.innerHTML = '<p>Upload image or enter text to begin...</p>';
+            return;
+        }
+
         const rows = lines.length;
         const cols = lines.reduce((max, line) => Math.max(max, line.length), 0);
-        const charWidth = 6; const charHeight = 10; const FONT_SIZE = 10;
+        
+        // Let the viewBox treat character cells as 1x1 squares
+        const viewBoxWidth = cols;
+        const viewBoxHeight = rows;
+
         const svgNamespace = "http://www.w3.org/2000/svg";
         const svg = document.createElementNS(svgNamespace, 'svg');
-        svg.setAttribute('viewBox', `0 0 ${cols * charWidth} ${rows * charHeight}`);
+        // The viewBox is now "square" per character, the aspect ratio correction happens on the canvas
+        svg.setAttribute('viewBox', `0 0 ${viewBoxWidth} ${viewBoxHeight}`);
         svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        
         const text = document.createElementNS(svgNamespace, 'text');
-        text.setAttribute('x', 0); text.setAttribute('y', 0); text.setAttribute('font-size', `${FONT_SIZE}px`);
-        lines.forEach((line) => { const tspan = document.createElementNS(svgNamespace, 'tspan'); tspan.setAttribute('x', 0); tspan.setAttribute('dy', `${FONT_SIZE}px`); tspan.textContent = line; text.appendChild(tspan); });
+        text.setAttribute('x', 0); 
+        text.setAttribute('y', 0);
+        // Font size of 1 means each line takes up 1 unit of height in the viewBox
+        text.setAttribute('font-size', `1px`);
+        
+        lines.forEach((line) => { 
+            const tspan = document.createElementNS(svgNamespace, 'tspan'); 
+            tspan.setAttribute('x', 0); 
+            tspan.setAttribute('dy', `1px`); // Stack lines vertically
+            tspan.textContent = line; 
+            text.appendChild(tspan); 
+        });
+        
         svg.appendChild(text);
-        previewDiv.innerHTML = ''; previewDiv.appendChild(svg);
+        previewDiv.innerHTML = '';
+        previewDiv.appendChild(svg);
     }
     
-    function drawImageToCanvas(img) { const MAX_WIDTH = 80; const scale = MAX_WIDTH / img.width; canvas.width = MAX_WIDTH; canvas.height = img.height * scale * 0.5; ctx.drawImage(img, 0, 0, canvas.width, canvas.height); }
-    function renderTextToCanvas(text) { canvas.width = 150; canvas.height = 50; ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = 'black'; ctx.font = 'bold 40px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, canvas.width / 2, canvas.height / 2); }
+    // UPDATED: This function now correctly calculates height to match the image's final visual aspect ratio
+    function drawImageToCanvas(img) { 
+        // A common aspect ratio for monospace characters (width / height)
+        const CHARACTER_ASPECT_RATIO = 0.5; 
+        
+        const MAX_WIDTH = parseInt(document.getElementById('size').value, 10);
+        
+        // Calculate the new height based on the image's original aspect ratio
+        const newHeight = (img.height / img.width) * MAX_WIDTH;
+        
+        canvas.width = MAX_WIDTH; 
+        // Adjust the canvas height to pre-compensate for the character shape
+        canvas.height = newHeight * CHARACTER_ASPECT_RATIO;
+        
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height); 
+    }
+    
+    function renderTextToCanvas(text) { const MAX_WIDTH = parseInt(document.getElementById('size').value, 10) * 2; const canvasWidth = Math.min(300, MAX_WIDTH); const canvasHeight = canvasWidth / 3; const fontSize = canvasHeight * 0.8; canvas.width = canvasWidth; canvas.height = canvasHeight; ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = 'black'; ctx.font = `bold ${fontSize}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, canvas.width / 2, canvas.height / 2); }
     function applyFilters(imageData) { const { brightness, contrast, saturation, blur } = getControlValues(); ctx.putImageData(imageData, 0, 0); let filterString = `brightness(${brightness}%) contrast(${contrast}%) saturate(${saturation}%) blur(${blur}px)`; ctx.filter = filterString.trim(); ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height); ctx.filter = 'none'; }
     function convertToGrayscale(imageData) { const data = imageData.data; for (let i = 0; i < data.length; i += 4) { const luminosity = 0.21 * data[i] + 0.72 * data[i + 1] + 0.07 * data[i + 2]; data[i] = data[i + 1] = data[i + 2] = luminosity; } }
     function applyEdgeDetection(imageData) { const { edgeDetection } = getControlValues(); if (edgeDetection === 'none') return; console.log(`Edge Detection: ${edgeDetection} (not implemented).`); }
-    function convertToAscii(imageData) { const { shouldInvert, ignoreWhite } = getControlValues(); const { width, height, data } = imageData; let charSet = getSelectedCharSet(); let art = ''; for (let y = 0; y < height; y++) { for (let x = 0; x < width; x++) { const index = (y * width + x) * 4; let brightness = data[index]; if(shouldInvert) { brightness = 255 - brightness; } let char = ' '; if (ignoreWhite && ((!shouldInvert && brightness > 250) || (shouldInvert && brightness < 5))) {} else { const charIndex = Math.floor((brightness / 255) * (charSet.length - 1)); char = charSet[charIndex]; } art += char; } art += '\n'; } return art; }
+    function convertToAscii(imageData) { const { shouldInvert, ignoreWhite } = getControlValues(); const { width, height, data } = imageData; let charSet = getSelectedCharSet(); let art = ''; for (let y = 0; y < Math.round(height); y++) { for (let x = 0; x < width; x++) { const index = (y * width + x) * 4; let brightness = data[index] || 0; if(shouldInvert) { brightness = 255 - brightness; } let char = ' '; if (ignoreWhite && ((!shouldInvert && brightness > 250) || (shouldInvert && brightness < 5))) {} else { const charIndex = Math.floor((brightness / 255) * (charSet.length - 1)); char = charSet[charIndex]; } art += char; } art += '\n'; } return art; }
     function getControlValues() { return { brightness: document.getElementById('brightness').value, contrast: document.getElementById('contrast').value, saturation: document.getElementById('saturation').value, blur: document.getElementById('blur').value, algorithm: document.getElementById('algorithm').value, edgeDetection: document.getElementById('edge-detection').value, shouldInvert: document.getElementById('invert-colors').checked, ignoreWhite: document.getElementById('ignore-white').checked, }; }
     function getSelectedCharSet() { const select = document.getElementById('char-set'); const manualInput = document.getElementById('manual-chars'); const selected = select.value; if (selected === 'manual') { manualInput.style.display = 'block'; return manualInput.value || ' '; } else { manualInput.style.display = 'none'; return CHAR_SETS[selected]; } }
 });
